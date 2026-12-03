@@ -1804,11 +1804,18 @@ class Crud extends Form
         if ($query == false) {
             $query = $this->query;
         }
-        $this->db->query("explain {$query}", __LINE__, __FILE__);
+        // format=traditional: a server whose explain_format is TREE or JSON (the default on
+        // mysql 9.x, e.g. the powerdns server) answers a bare explain with one EXPLAIN text
+        // column and no table column, which left the table blank ("show full columns from ")
+        $this->db->query("explain format=traditional {$query}", __LINE__, __FILE__);
         $tables = [];
         $table = false;
         if ($this->db->num_rows() > 0) {
             while ($this->db->next_record(MYSQL_ASSOC)) {
+                // a row that reads no table ("No tables used") has a NULL table
+                if (!isset($this->db->Record['table']) || $this->db->Record['table'] === '') {
+                    continue;
+                }
                 if ($table === false) {
                     $table = $this->db->Record['table'];
                 }
