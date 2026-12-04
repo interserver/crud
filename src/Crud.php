@@ -307,7 +307,8 @@ class Crud extends Form
         if (isset($this) && $this instanceof self) {
             $crud = &$this;
         } else {
-            $crud = new self();
+            // static: a subclass's init() (DnsRecordCrud::init()) builds that subclass
+            $crud = new static();
         }
         // @codingStandardsIgnoreEnd
         $crud->apply_module_info($module);

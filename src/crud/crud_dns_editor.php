@@ -6,7 +6,7 @@
  * @package MyAdmin
  * @category Admin
  */
-use \MyCrud\Crud;
+use \MyCrud\DnsRecordCrud;
 
 /**
  * crud_dns_editor()
@@ -27,7 +27,10 @@ function crud_dns_editor()
         }
         return;
     }
-    $crud = Crud::init("select * from records where domain_id='{$domain_id}'", 'pdns', 'sql', '/^account$/m')
+    // an edit is written by the powerdns plugin (update_dns_record(), set_dns_record_disabled()),
+    // so it is validated like one from the dns editor; see DnsRecordCrud
+    $crud = DnsRecordCrud::init("select * from records where domain_id='{$domain_id}'", 'pdns', 'sql', '/^account$/m')
+        ->set_dns_domain_id($domain_id)
         ->set_title(_('DNS Editor'))
         ->enable_fluid_container()
         ->set_extra_url_args('&id='.$domain_id);
