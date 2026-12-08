@@ -73,6 +73,21 @@ class Crud extends Form
     const SERVICE_PARAM_FIELD = 'service_param';
 
     /**
+     * name of the synthetic row field holding the row's customer reference for an
+     * edit_customer link: core's account_ref() of the row's account_id (the account uuid,
+     * or the id for an account with no usable uuid), or the plain account_id on a core
+     * without account_ref(). added to every record by add_account_ref() once a link of the
+     * list uses it (use_account_ref(): the account_lid "Edit Customer" link of
+     * default_filters(), a %account_ref% row button), and hidden from the visible columns.
+     *
+     * edit_customer reads its customer as customer=, and once core's ALLOW_LINKING_BY_ID is
+     * off it refuses an integer there, so these links have to carry the uuid. %uuid% is no
+     * help: its fragment names the parameter uuid=/id=, and edit_customer reads id= as an
+     * invoice id.
+     */
+    const ACCOUNT_REF_FIELD = 'account_ref';
+
+    /**
      * suffix of the ajax list cell that carries a column's decorated html, for the columns
      * whose filters cannot be filled in from a template (see has_server_decoration()). the row
      * template holds '%<field>:html%' in that column, and ajax_cells() sends the decorated value
@@ -225,6 +240,11 @@ class Crud extends Form
      * @var string
      */
     public $uuid_key = '';
+    /**
+     * whether the records carry ACCOUNT_REF_FIELD, see use_account_ref()
+     * @var bool
+     */
+    public $account_ref_links = false;
     /**
      * fields that stay in the row payload - so decorate_field() can substitute them
      * into a link and the crud_rows json can hand them to the row button js - but are
@@ -2834,6 +2854,46 @@ class Crud extends Form
     }
 
     /**
+     * makes every record of this list carry ACCOUNT_REF_FIELD (the customer reference an
+     * edit_customer link takes, see add_account_ref()), hidden from the visible columns. the
+     * links that use it turn it on themselves: default_filters()' account_lid link and an
+     * add_row_button() link with the %account_ref% token.
+     *
+     * @return MyCrud\Crud
+     */
+    public function use_account_ref()
+    {
+        $this->account_ref_links = true;
+        $this->hide_field(self::ACCOUNT_REF_FIELD);
+        return $this;
+    }
+
+    /**
+     * adds the ACCOUNT_REF_FIELD customer reference to a fetched record that has an
+     * account_id: core's account_ref() (the account uuid; an account_uuid the row selected is
+     * used as it is, otherwise core looks it up, once per account), the id for an account with
+     * no usable uuid, and the plain account_id on a core without account_ref(). a no-op until
+     * the list uses it (use_account_ref()), so the other lists keep the row payload they had.
+     *
+     * @param array $record the record as read from the db / function iterator
+     * @return array the record, with the customer reference added when applicable
+     */
+    protected function add_account_ref($record)
+    {
+        if (!$this->account_ref_links || !is_array($record) || !array_key_exists('account_id', $record)) {
+            return $record;
+        }
+        $id = $record['account_id'];
+        if (function_exists('account_ref') && is_numeric($id) && (int) $id > 0) {
+            $uuid = isset($record['account_uuid']) && is_string($record['account_uuid']) ? $record['account_uuid'] : null;
+            $record[self::ACCOUNT_REF_FIELD] = (string) account_ref((int) $id, $uuid);
+        } else {
+            $record[self::ACCOUNT_REF_FIELD] = $id === null ? '' : (string) $id;
+        }
+        return $record;
+    }
+
+    /**
      * adds the SERVICE_PARAM_FIELD identifier fragment to a fetched record.
      *
      * a no-op until the list has called use_uuid_links(), so a list that has not
@@ -2919,9 +2979,14 @@ class Crud extends Form
      *             SERVICE_PARAM_FIELD, ie 'uuid=<uuid>'
      *             or 'id=<id>' for a row with no
      *             usable uuid,                         eg '&%uuid%'
+     *   %account_ref% - the row's customer reference
+     *             (ACCOUNT_REF_FIELD: the account uuid,
+     *             or the account id), for a link that
+     *             names its customer itself,            eg '&customer=%account_ref%'
      *
      * note %uuid% replaces the parameter name as well as its value, so it is written
-     * without an `id=`/`uuid=` prefix of its own. see get_crud_row_uuid() in crud.js.
+     * without an `id=`/`uuid=` prefix of its own. see get_crud_row_uuid() and
+     * get_crud_row_account_ref() in crud.js. a token goes at the end of the link.
      *
      * @param $link
      * @param string $title
@@ -2937,7 +3002,10 @@ class Crud extends Form
         // convert to the pretty '<function>?...' form BEFORE the tokens are swapped out
         // for javascript, while the url is still a plain string tf::link() can read
         $url = $this->make_link_url($page.'?choice='.$link);
-        $js = str_replace(['%id%', '%uuid%', '+\'\''], ['\'+get_crud_row_id(this)', '\'+get_crud_row_uuid(this)', ''], $url);
+        if (strpos($url, '%'.self::ACCOUNT_REF_FIELD.'%') !== false) {
+            $this->use_account_ref();
+        }
+        $js = str_replace(['%id%', '%uuid%', '%'.self::ACCOUNT_REF_FIELD.'%', '+\'\''], ['\'+get_crud_row_id(this)', '\'+get_crud_row_uuid(this)', '\'+get_crud_row_account_ref(this)', ''], $url);
         // a token becomes a string concatenation that closes the javascript string
         // literal itself ("'+get_crud_row_uuid(this)"); a link carrying no token has to
         // close its own quote instead
@@ -3392,13 +3460,13 @@ class Crud extends Form
     {
         //$this->log(__FUNCTION__ . " called with type {$this->type} = " . json_encode($this->db->Record), __LINE__, __FILE__, 'debug');
         if ($this->type == 'function') {
-            return $this->mask_secret_fields($this->convert_choice_links($this->add_service_param($this->convert_uuid_fields($this->queries->Record))));
+            return $this->mask_secret_fields($this->convert_choice_links($this->add_account_ref($this->add_service_param($this->convert_uuid_fields($this->queries->Record)))));
         } else {
             if (!empty($this->db->Record['cost'])) {
                 $temp = explode(' ', $this->db->Record['cost']);
                 $this->db->Record['cost'] = Currency::getSymbol($temp[0]).$temp[1];
             }
-            return $this->mask_secret_fields($this->convert_choice_links($this->add_service_param($this->convert_uuid_fields($this->db->Record))));
+            return $this->mask_secret_fields($this->convert_choice_links($this->add_account_ref($this->add_service_param($this->convert_uuid_fields($this->db->Record)))));
         }
     }
 
@@ -4357,7 +4425,14 @@ class Crud extends Form
         foreach ($fields as $field) {
             //$this->log($field, __LINE__, __FILE__, 'debug');
             if ($field == 'account_lid') {
-                $this->add_filter_link($field, 'index.php?choice=none.edit_customer&customer=%account_id%', 'Edit Customer', 'view_customer');
+                // the customer as core's account_ref() names them (see ACCOUNT_REF_FIELD): once
+                // core's ALLOW_LINKING_BY_ID is off edit_customer refuses customer=<account_id>.
+                // the row needs its account_id, as the %account_id% link did
+                $this->add_filter_link($field, 'index.php?choice=none.edit_customer&customer=%'.self::ACCOUNT_REF_FIELD.'%', 'Edit Customer', 'view_customer');
+                $added = end($this->filters[$field]);
+                if (is_array($added) && is_string($added['value']) && strpos($added['value'], '%'.self::ACCOUNT_REF_FIELD.'%') !== false) {
+                    $this->use_account_ref();
+                }
             /*} elseif ($field == 'invoices_paid') {
                 $this->add_filter($field, array('1' => '<i class="fa fa-fw fa-check"></i>', '2' => '<i class="fa fa-fw fa-times"></i>'), 'simple');*/
             } elseif ($field == $this->settings['PREFIX'].'_name' && $this->admin == true) {

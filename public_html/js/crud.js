@@ -176,6 +176,28 @@ function get_crud_row_uuid(that) {
 }
 
 /**
+ * gets the customer reference for a row button link built with the %account_ref% token, eg
+ * "edit_customer&customer=%account_ref%": the row's Crud::ACCOUNT_REF_FIELD (core's
+ * account_ref(), the account uuid, or the account id for an account with no usable uuid),
+ * else its account_id, else its primary key (what %id% would have emitted), url encoded.
+ *
+ * @param that the this object from the row that triggered the call
+ * @returns string the customer reference to append to the link
+ */
+function get_crud_row_account_ref(that) {
+	var row = crud_rows[get_crud_row_idx(that)];
+	if (typeof row == "undefined" || row === null)
+		return "";
+	var fields = ["account_ref", "account_id", crud_primary_key], idx, value;
+	for (idx = 0; idx < fields.length; idx++) {
+		value = row[fields[idx]];
+		if (typeof value != "undefined" && value !== null && String(value) !== "")
+			return encodeURIComponent(String(value));
+	}
+	return "";
+}
+
+/**
  * replaces all text within a string similar to php's str_replace() function
  *
  * @param string str the original string to find+replace text in

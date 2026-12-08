@@ -43,7 +43,9 @@ function same_domain_accounts()
         ->disable_delete()
         ->disable_edit()
         ->enable_fluid_container()
-        ->add_row_button('none.edit_customer&customer=%id%', _('Edit Customer'), 'primary', 'user')
+        // the row's customer as core's account_ref() names them (Crud::ACCOUNT_REF_FIELD): once
+        // core's ALLOW_LINKING_BY_ID is off edit_customer refuses customer=<account_id>
+        ->add_row_button('none.edit_customer&customer=%account_ref%', _('Edit Customer'), 'primary', 'user')
         ->set_extra_url_args('&id='.rawurlencode($ref))
         ->go();
 }

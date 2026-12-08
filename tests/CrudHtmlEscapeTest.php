@@ -483,7 +483,7 @@ JS;
     {
         foreach (['table5.tpl', 'tableAdminLte.tpl', 'tableAdminLteMaterial.tpl'] as $template) {
             $source = (string) file_get_contents(self::packageDir() . '/public_html/templates/crud/' . $template);
-            $this->assertStringContainsString('<script src="/js/crud.js?v=20261127"></script>', $source, $template);
+            $this->assertStringContainsString('<script src="/js/crud.js?v=20261208"></script>', $source, $template);
         }
     }
 

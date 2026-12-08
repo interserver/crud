@@ -311,5 +311,5 @@
    would call the get_crud_row_uuid() the %uuid% row buttons emit and hit a
    ReferenceError - a button that silently does nothing for up to 7 days. bump the
    version whenever crud.js changes, same as crud_table5.css above. *}
-<script src="/js/crud.js?v=20261127"></script>
+<script src="/js/crud.js?v=20261208"></script>
 <link rel="stylesheet" href="/css/crud_table5.css">

@@ -11,7 +11,10 @@ use MyCrud\Crud;
 
 /**
  * the domains list's screenshot column: a shot.sh thumbnail of the hostname linked to the
- * domain's page (view_domain by id, as the sql built link was). the sql used to concat() this
+ * domain's page (view_domain by the row's identifier fragment, Crud::SERVICE_PARAM_FIELD, as the
+ * list's View button: uuid=<uuid>, or id=<id> for a domain with no usable uuid, since core
+ * refuses an id= link once its ALLOW_LINKING_BY_ID is off; a row without the fragment links by
+ * id, as the sql built link did). the sql used to concat() this
  * html from the id and the hostname, unescaped; the hostname is a customer's, so here it is
  * url encoded into the image url and everything put into the html is escaped. a 'function'
  * filter, so the column shows the same on the rendered page and after an ajax refill (see
@@ -27,7 +30,11 @@ function crud_domains_list_screenshot($field, $value, $row = [])
     $settings = \get_module_settings('domains');
     $id = (string) ($row[$settings['PREFIX'].'_id'] ?? ($row[$field] ?? ''));
     $hostname = (string) ($row[$settings['PREFIX'].'_hostname'] ?? '');
-    $link = Crud::link_url('index.php?choice=none.view_domain&id='.rawurlencode($id));
+    $param = $row[Crud::SERVICE_PARAM_FIELD] ?? '';
+    if (!is_string($param) || !preg_match('/^(?:uuid=[0-9A-Fa-f-]{32,36}|id=[0-9]+)$/', $param)) {
+        $param = 'id='.rawurlencode($id);
+    }
+    $link = Crud::link_url('index.php?choice=none.view_domain&'.$param);
     $img = 'https://shot.sh?w=300&h=100&img='.rawurlencode($hostname);
     return '<a href="'.Crud::escape_cell($link).'"><img src="'.Crud::escape_cell($img).'"></a>';
 }
