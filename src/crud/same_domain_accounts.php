@@ -21,13 +21,29 @@ function same_domain_accounts()
         dialog(_('Not Admin'), _('Not Admin or you lack the permissions to view this page.'));
         return false;
     }
-    $id = (int)\MyAdmin\App::variables()->request['id'];
+    // id= is the account id or (with core's uuid helpers) the account uuid. a bare (int)
+    // read a uuid as the number it starts with ('0196bd0a-...' is account 196), and core's
+    // resolver also refuses a typed integer once ALLOW_LINKING_BY_ID is off
+    $requested = \MyAdmin\App::variables()->request['id'] ?? '';
+    if (is_scalar($requested)) {
+        $requested = trim((string) $requested);
+    }
+    if (function_exists('resolve_account_id')) {
+        $id = (int) resolve_account_id($requested);
+    } else {
+        $id = (is_string($requested) && ctype_digit($requested)) ? (int) $requested : 0;
+    }
+    if ($id <= 0) {
+        dialog(_('Invalid Customer'), _('Invalid or missing customer id'));
+        return false;
+    }
+    $ref = function_exists('account_ref') ? account_ref($id) : (string) $id;
     Crud::init("select account_id,account_lid,account_status from accounts where account_lid like (select concat('%',substring(account_lid, locate('@', account_lid))) from accounts where account_id={$id})")
         ->set_title(_('Accounts matching the').' @domain.com '._('of client').' '.$id)
         ->disable_delete()
         ->disable_edit()
         ->enable_fluid_container()
         ->add_row_button('none.edit_customer&customer=%id%', _('Edit Customer'), 'primary', 'user')
-        ->set_extra_url_args('&id='.$id)
+        ->set_extra_url_args('&id='.rawurlencode($ref))
         ->go();
 }

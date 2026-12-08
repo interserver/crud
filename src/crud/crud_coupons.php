@@ -28,7 +28,9 @@ function crud_coupons_customer($field, $value, $row = [])
     if ($id === 0) {
         return $text;
     }
-    $link = Crud::link_url('index.php?choice=none.edit_customer&customer='.$id);
+    // the account uuid where core has it (an integer customer= is refused once core's
+    // ALLOW_LINKING_BY_ID is off), else the id
+    $link = Crud::link_url('index.php?choice=none.edit_customer&customer='.(function_exists('account_ref') ? rawurlencode(account_ref($id)) : $id));
     return '<a href="'.Crud::escape_cell($link).'">'.$text.'</a>';
 }
 

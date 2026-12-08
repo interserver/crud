@@ -73,7 +73,9 @@ from cc_log' . (!is_null($custid) ? ' where cc_custid='.$custid : ''))
     // customer; get_extra_url_args() does not add a second custid
     $crud->choice = __FUNCTION__;
     if (!is_null($custid)) {
-        $crud->set_extra_url_args('&custid='.(int) $custid);
+        // the account uuid where core has it: an integer custid in the refill url is
+        // refused once core's ALLOW_LINKING_BY_ID is off
+        $crud->set_extra_url_args('&custid='.(function_exists('account_ref') ? rawurlencode(account_ref((int) $custid)) : (int) $custid));
     }
     $return = $crud->go();
     if ($return_output == true) {
