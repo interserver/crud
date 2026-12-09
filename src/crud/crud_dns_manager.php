@@ -11,12 +11,39 @@
 use \MyCrud\Crud;
 
 /**
+ * the zone-create write gate for this page: POST carrying the crud session
+ * token, the same check Crud::verify_write_csrf() runs for the ajax edit and
+ * delete handlers (fails closed when the MyAdmin csrf helper is not loaded).
+ * Before this, a bare GET ?new=1 with any *.interserver.net Referer created
+ * zones (powerdns_update.md §3.4 N2).
+ *
+ * @return bool
+ */
+function crud_dns_manager_write_authorized(): bool
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        return false;
+    }
+    if (!function_exists('verify_csrf')) {
+        return false;
+    }
+    return verify_csrf(Crud::CSRF_NAME) === true;
+}
+
+/**
  * crud_dns_manager()
+ * the DNS zone list + add form; the add writes through add_dns_domain only
+ * when crud_dns_manager_write_authorized() accepts the request.
  * @return void
  */
 function crud_dns_manager()
 {
-    if (isset(\MyAdmin\App::variables()->request['new']) && \MyAdmin\App::variables()->request['new'] == 1 && verify_csrf_referrer(__LINE__, __FILE__)) {
+    $create_requested = isset(\MyAdmin\App::variables()->request['new']) && \MyAdmin\App::variables()->request['new'] == 1;
+    if ($create_requested && !crud_dns_manager_write_authorized()) {
+        // same wording Crud::authorize_write() uses when a handler token is missing or stale
+        flash_message('error', 'Invalid or expired form token, please reload the page and try again');
+    }
+    if ($create_requested && crud_dns_manager_write_authorized()) {
         function_requirements('validIp');
         function_requirements('add_dns_domain');
         if (isset(\MyAdmin\App::variables()->request['ip'])) {
@@ -71,6 +98,10 @@ function crud_dns_manager()
         $ip_icon = '';
         $domain_icon = '';
     }
+    // the add form posts to the same page (method=post) and carries the crud session
+    // token so crud_dns_manager_write_authorized() can check it; '' when no session
+    // helper is loaded, and the write then fails closed
+    $csrf_token = function_exists('get_csrf') ? (string) get_csrf(Crud::CSRF_NAME) : '';
     Crud::init("select domains.id, domains.name, records.content from domains left join records on domains.id=records.domain_id and records.type='A' and (records.name=domains.name or records.name='')", 'pdns', 'sql', '/^account$/m')
         ->set_title(_('DNS Manager'))
         ->disable_delete()
@@ -78,9 +109,10 @@ function crud_dns_manager()
         ->enable_labels()
         ->set_labels(['id' => _('ID'), 'name' => _('Domain Name'), 'content' => _('IP Address')])
         ->set_header('
-<form>
+<form method="post">
 	<input type="hidden" name="choice" value="none.crud_dns_manager">
 	<input type="hidden" name="new" value="1">
+	<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf_token, ENT_QUOTES) . '">
 	<div class="row mb-4">
 		<div class="col-md-2 col-md-offset-2 text-right">
 			<div class="printer-hidden" style="vertical-align: middle;">
