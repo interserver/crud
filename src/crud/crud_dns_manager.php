@@ -39,11 +39,15 @@ function crud_dns_manager_write_authorized(): bool
 function crud_dns_manager()
 {
     $create_requested = isset(\MyAdmin\App::variables()->request['new']) && \MyAdmin\App::variables()->request['new'] == 1;
-    if ($create_requested && !crud_dns_manager_write_authorized()) {
+    // evaluated ONCE: core's CsrfGuard emits its failure output on every failing
+    // verify, so calling the gate per branch rendered the CSRF div twice on a
+    // missing/expired token (r1 finding 1)
+    $authorized = $create_requested && crud_dns_manager_write_authorized();
+    if ($create_requested && !$authorized) {
         // same wording Crud::authorize_write() uses when a handler token is missing or stale
         flash_message('error', 'Invalid or expired form token, please reload the page and try again');
     }
-    if ($create_requested && crud_dns_manager_write_authorized()) {
+    if ($authorized) {
         function_requirements('validIp');
         function_requirements('add_dns_domain');
         if (isset(\MyAdmin\App::variables()->request['ip'])) {
@@ -99,7 +103,7 @@ function crud_dns_manager()
         $domain_icon = '';
     }
     // the add form posts to the same page (method=post) and carries the crud session
-    // token so crud_dns_manager_write_authorized() can check it; '' when no session
+    // token so the write gate above can check it; '' when no session
     // helper is loaded, and the write then fails closed
     $csrf_token = function_exists('get_csrf') ? (string) get_csrf(Crud::CSRF_NAME) : '';
     Crud::init("select domains.id, domains.name, records.content from domains left join records on domains.id=records.domain_id and records.type='A' and (records.name=domains.name or records.name='')", 'pdns', 'sql', '/^account$/m')

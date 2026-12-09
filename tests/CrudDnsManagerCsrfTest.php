@@ -67,6 +67,22 @@ class CrudDnsManagerCsrfTest extends TestCase
         $this->assertStringContainsString('verify_csrf(Crud::CSRF_NAME)', (string) file_get_contents(__DIR__ . '/../src/crud/crud_dns_manager.php'), 'one crud token namespace for every write on the page');
     }
 
+    public function testTheGateIsConsultedExactlyOncePerCreateRequest(): void
+    {
+        // r1 Finding 1: core's CsrfGuard::verifyCsrf emits its 'Failed! Invalid CSRF
+        // Response' div on EVERY failing call, so the create arm must consult the
+        // gate once and branch on the result. Counted inside the page function's
+        // body only (file lines per ReflectionFunction), so the helper definition
+        // and docblock mentions cannot inflate or mask the count.
+        $fn = new \ReflectionFunction('crud_dns_manager');
+        $lines = array_slice(
+            (array) file(__DIR__ . '/../src/crud/crud_dns_manager.php'),
+            $fn->getStartLine() - 1,
+            $fn->getEndLine() - $fn->getStartLine() + 1
+        );
+        $this->assertSame(1, substr_count(implode('', $lines), 'crud_dns_manager_write_authorized('), 'one evaluation, two branches on $authorized');
+    }
+
     public function testTheSourceStaysOnTheTokenGateAndOffTheReferrerGate(): void
     {
         $src = (string) file_get_contents(__DIR__ . '/../src/crud/crud_dns_manager.php');
