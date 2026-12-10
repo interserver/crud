@@ -161,7 +161,7 @@
                             </li>
                         </ul>
                         <div class="btn-group row-counts nav-rows " role="group"  aria-label="{t}Rows Per Page{/t}">
-                            {foreach from=$page_limits item=$limit}
+                            {foreach from=$page_limits item=limit}
                             {if $limit <= $total_rows}
                             <button type="button" class="btn btn-secondary {if $page_limit == $limit}active{/if}" data-limit="{$limit}">{if $limit == -1}{t}All{/t}{else}{$limit}{/if}</button>
                             {/if}

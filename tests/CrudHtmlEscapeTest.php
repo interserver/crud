@@ -145,7 +145,7 @@ class HtmlEscapeTestSession implements \MyAdmin\App\Contracts\SessionInterface
  * dir and the modifiers the crud templates use, but the templates of the package under test
  * first. core's finds crud/*.tpl through include/templates/crud, the installed package's copy
  */
-class HtmlEscapeTestSmarty extends Smarty
+class HtmlEscapeTestSmarty extends \Smarty\Smarty
 {
     /** @var string[] */
     public static $templateDirs = [];
@@ -159,8 +159,11 @@ class HtmlEscapeTestSmarty extends Smarty
         parent::__construct();
         $this->setTemplateDir(self::$templateDirs)
             ->setCompileDir(self::$compileDir)
-            ->addPluginsDir(self::$pluginsDir)
             ->setCaching(false);
+        // smarty-gettext's {t} block, registered directly as core's TFSmarty does (Smarty 5
+        // deprecated addPluginsDir())
+        require_once self::$pluginsDir . '/block.t.php';
+        $this->registerPlugin('block', 't', 'smarty_block_t');
         foreach (['in_array', 'sizeof', 'strtoupper'] as $function) {
             $this->registerPlugin('modifier', $function, $function);
         }
