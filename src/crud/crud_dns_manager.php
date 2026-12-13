@@ -69,7 +69,9 @@ function crud_dns_manager()
                         $domain = trim($domain);
                         if ($domain != '') {
                             $result = add_dns_domain($domain, $ip);
-                            flash_message('error', $result['status_text']);
+                            if (!is_null($result)) {
+                                flash_message('error', $result['status_text']);
+                            }
                         }
                     }
                 }

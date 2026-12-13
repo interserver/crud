@@ -19,7 +19,7 @@ class CrudTest extends TestCase
      */
     protected function setUp()
     {
-        $this->object = new Crud;
+        $this->object = new Crud();
     }
 
     /**
