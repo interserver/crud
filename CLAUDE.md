@@ -76,7 +76,7 @@ Crud::init('my_function_name', 'module', 'function')
 - `->add_filter($field, $callable, 'function')` for per-cell value decoration
 - `CrudFunctionIterator` in `src/CrudFunctionIterator.php` wraps PHP functions as DB-like result sets
 - `binary(16)` columns named `*_uuid` are auto-detected by `parse_tables()` (tracked in `$uuid_fields`), validated/stored via `uuid_to_bin()`/`UUID_TO_BIN()`, and converted back to hyphenated strings on read via `convert_uuid_fields()`/`bin_to_uuid()`
-- Row links: `add_row_button()` tokens `%id%` (primary key), `%uuid%` (the whole `uuid=<uuid>`/`id=<id>` fragment, after `use_uuid_links()`) and `%account_ref%` (the customer for `edit_customer&customer=`: core's `account_ref()` of the row's `account_id` in the hidden `Crud::ACCOUNT_REF_FIELD`); the `account_lid` link of `default_filters()` uses `%account_ref%` too. Bump the `crud.js?v=` cache buster in the three table templates whenever `public_html/js/crud.js` changes
+- Row links: `add_row_button()` tokens `%id%` (primary key), `%uuid%` (the whole `uuid=<uuid>`/`id=<id>` fragment, after `use_uuid_links()`) and `%account_ref%` (the customer for `edit_customer&customer=`: core's `account_ref()` of the row's `account_id` in the hidden `Crud::ACCOUNT_REF_FIELD`); the `account_lid` link of `default_filters()` uses `%account_ref%` too, and its TITLE_FIELD "View <service>" link carries the `Crud::SERVICE_PARAM_FIELD` fragment (`uuid=<uuid>` from the row's `<prefix>_uuid`/`service_uuid`, else `id=<id>`) on every list whose query selects `<prefix>_id`, with or without `use_uuid_links()`. Bump the `crud.js?v=` cache buster in the three table templates whenever `public_html/js/crud.js` changes
 
 ## Tests
 

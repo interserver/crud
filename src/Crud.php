@@ -241,6 +241,14 @@ class Crud extends Form
      */
     public $uuid_key = '';
     /**
+     * whether default_filters() pointed the "View <service>" link of the TITLE_FIELD
+     * columns at SERVICE_PARAM_FIELD itself, for a list that has not called
+     * use_uuid_links(): the records then carry the fragment add_default_service_param()
+     * builds from the row's own <prefix>_uuid / service_uuid, or 'id=<id>' without one.
+     * @var bool
+     */
+    public $default_service_param = false;
+    /**
      * whether the records carry ACCOUNT_REF_FIELD, see use_account_ref()
      * @var bool
      */
@@ -2839,18 +2847,33 @@ class Crud extends Form
         // both separators have to be covered because add_filter_link() runs the url
         // through make_link_url() first: with SEO links on the id is the first parameter
         // of a '<function>?id=...' url, with them off it is still '...&id=...'.
-        if (isset($this->settings['PREFIX'])) {
-            $needles = ['&id=%'.$this->settings['PREFIX'].'_id%', '?id=%'.$this->settings['PREFIX'].'_id%'];
-            $replacements = ['&%'.self::SERVICE_PARAM_FIELD.'%', '?%'.self::SERVICE_PARAM_FIELD.'%'];
-            foreach ($this->filters as $field => $filters) {
-                foreach ($filters as $idx => $filter) {
-                    if ($filter['type'] == 'string' && is_string($filter['value'])) {
-                        $this->filters[$field][$idx]['value'] = str_replace($needles, $replacements, $filter['value']);
-                    }
+        foreach ($this->filters as $field => $filters) {
+            foreach ($filters as $idx => $filter) {
+                if ($filter['type'] == 'string' && is_string($filter['value'])) {
+                    $this->filters[$field][$idx]['value'] = $this->service_param_link($filter['value']);
                 }
             }
         }
         return $this;
+    }
+
+    /**
+     * a filter's html with its `&id=%<prefix>_id%` / `?id=%<prefix>_id%` link fragment
+     * (the module's own service id, which the view_<prefix> pages read) turned into the
+     * SERVICE_PARAM_FIELD token, see use_uuid_links(). anything else, including a link
+     * keyed on some other entity, comes back as it was.
+     *
+     * @param string $value the filter's html template
+     * @return string
+     */
+    protected function service_param_link($value)
+    {
+        if (!is_string($value) || !isset($this->settings['PREFIX'])) {
+            return $value;
+        }
+        $needles = ['&id=%'.$this->settings['PREFIX'].'_id%', '?id=%'.$this->settings['PREFIX'].'_id%'];
+        $replacements = ['&%'.self::SERVICE_PARAM_FIELD.'%', '?%'.self::SERVICE_PARAM_FIELD.'%'];
+        return str_replace($needles, $replacements, $value);
     }
 
     /**
@@ -2896,16 +2919,20 @@ class Crud extends Form
     /**
      * adds the SERVICE_PARAM_FIELD identifier fragment to a fetched record.
      *
-     * a no-op until the list has called use_uuid_links(), so a list that has not
-     * opted in keeps exactly the row payload it had before.
+     * a no-op until the list has called use_uuid_links() or default_filters() has
+     * pointed its "View <service>" link at the fragment (add_default_service_param()),
+     * so any other list keeps exactly the row payload it had before.
      *
      * @param array $record the record as read from the db / function iterator
      * @return array the record, with the identifier fragment added when applicable
      */
     protected function add_service_param($record)
     {
-        if ($this->uuid_key === '' || !is_array($record)) {
+        if (!is_array($record)) {
             return $record;
+        }
+        if ($this->uuid_key === '') {
+            return $this->default_service_param ? $this->add_default_service_param($record) : $record;
         }
         // prefer the module's own <prefix>_id: that is the id the pages this links to
         // read, and it is what the `id=%<prefix>_id%` links said before. primary_key
@@ -2925,6 +2952,33 @@ class Crud extends Form
         } else {
             $record[self::SERVICE_PARAM_FIELD] = 'uuid='.rawurlencode($uuid);
         }
+        return $record;
+    }
+
+    /**
+     * the SERVICE_PARAM_FIELD fragment of a list that default_filters() opted in on its own
+     * (see $default_service_param): core's service_link_param() of the row's uuid - its
+     * <prefix>_uuid column (converted by convert_uuid_fields(); service_link_param() also
+     * takes the raw 16 bytes) or a `bin_to_uuid(...) as service_uuid` - and its <prefix>_id,
+     * the id the link carried before. so a row with a usable uuid links `uuid=<uuid>`, and a
+     * row without one (none selected, never stamped, the nil uuid) keeps `id=<id>`, exactly
+     * the link it had. a core without service_link_param() keeps the id too.
+     *
+     * @param array $record the record as read from the db / function iterator
+     * @return array the record, with the identifier fragment added
+     */
+    protected function add_default_service_param($record)
+    {
+        $prefix = isset($this->settings['PREFIX']) ? $this->settings['PREFIX'] : '';
+        $id = array_key_exists($prefix.'_id', $record) ? $record[$prefix.'_id'] : '';
+        $uuid = null;
+        foreach ([$prefix.'_uuid', 'service_uuid'] as $uuidField) {
+            if (isset($record[$uuidField]) && is_string($record[$uuidField])) {
+                $uuid = $record[$uuidField];
+                break;
+            }
+        }
+        $record[self::SERVICE_PARAM_FIELD] = function_exists('service_link_param') ? (string) service_link_param($uuid, $id) : 'id='.$id;
         return $record;
     }
 
@@ -4441,6 +4495,23 @@ class Crud extends Form
                 // @TODO distinguish between like vps_masters.vps_id and vps.vps_id type fields before doing this*/
             } elseif ($field == $this->settings['TITLE_FIELD'] || (isset($this->settings['TITLE_FIELD2']) && $field == $this->settings['TITLE_FIELD2'])) {
                 $this->add_filter_link($field, 'index.php?choice=none.view_'.$this->settings['PREFIX'].($this->module == 'webhosting' ? ($this->theme == 'adminlte' || $this->admin == true ? '' : '4') : '').'&id=%'.$this->settings['PREFIX'].'_id%', 'View '.$this->settings['TITLE'], 'view_service');
+                // the link names the service the way use_uuid_links() makes it (the
+                // SERVICE_PARAM_FIELD fragment: uuid=<uuid>, or id=<id> for a row with no
+                // usable uuid), for every list and not only those that call it: once core's
+                // ALLOW_LINKING_BY_ID is off view_<prefix> refuses id=<id>. only when the
+                // query selects <prefix>_id, the id the link carried, so a row without a uuid
+                // keeps exactly its old link (add_default_service_param()); a query without it
+                // keeps the old template. a later use_uuid_links() takes over from here.
+                if (is_array($this->query_fields) && isset($this->settings['PREFIX']) && array_key_exists($this->settings['PREFIX'].'_id', $this->query_fields)) {
+                    end($this->filters[$field]);
+                    $idx = key($this->filters[$field]);
+                    $linked = $this->service_param_link($this->filters[$field][$idx]['value']);
+                    if ($linked !== $this->filters[$field][$idx]['value']) {
+                        $this->filters[$field][$idx]['value'] = $linked;
+                        $this->default_service_param = true;
+                        $this->hide_field(self::SERVICE_PARAM_FIELD);
+                    }
+                }
             }
         }
     }

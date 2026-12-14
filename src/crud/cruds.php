@@ -49,7 +49,9 @@ function get_crud_funcs()
             'backups_list' => ['function' => 'crud_backups_list', 'title' => 'Backup List'],
             'domains_list' => ['function' => 'crud_domains_list', 'title' => 'Domains'],
             'quickservers_list' => ['function' => 'crud_quickservers_list', 'title' => 'QuickServers'],
-            'same_domain_accounts' => ['function' => 'same_domain_accounts&id=358805', 'title' => 'Accounts matching the @domain.com of client'],
+            // a sample customer, named the way same_domain_accounts reads it: core's account_ref()
+            // (the account uuid), since core refuses id=<account id> once ALLOW_LINKING_BY_ID is off
+            'same_domain_accounts' => ['function' => 'same_domain_accounts&id='.(function_exists('account_ref') ? rawurlencode((string) account_ref(358805)) : '358805'), 'title' => 'Accounts matching the @domain.com of client'],
             'ssl_list' => ['function' => 'crud_ssl_list', 'title' => 'SSL Certificates'],
             'vps_list' => ['function' => 'vps_list', 'title' => 'VPS List'],
             'webhosting_list' => ['function' => 'crud_webhosting_list', 'title' => 'Website List'],
