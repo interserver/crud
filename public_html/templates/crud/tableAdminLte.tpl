@@ -243,11 +243,7 @@
                 <script src="/lib/datatables.net-bs4/js/dataTables.bootstrap4.min.js"></script>
                 <script>
                     jQuery(function() {
-                        // Removed: $('#title_btns > .btn-group > a.active').trigger('click');
-                        // The server already rendered the table with the default filter applied
-                        // and crud_search_terms is initialized server-side, so this trigger only
-                        // re-fetched the same rows and caused a visible flicker as tbody was wiped
-                        // and rebuilt from the #itemrowempty template.
+                        $('#title_btns > .btn-group > a.active').trigger('click');
                         $('#title_btns > .btn-group > a').on('click', function(){
                             $('#title_btns > .btn-group > a').each(function(){
                                 $(this).removeClass('active');
